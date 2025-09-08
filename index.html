@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paper.io - Interactive Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            background-size: 400% 400%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientShift 3s ease-in-out infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .game-canvas {
+            border: 3px solid #4ecdc4;
+            border-radius: 10px;
+            background: #1a1a1a;
+            margin: 10px auto;
+            display: block;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .game-info {
+            margin-top: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            font-size: 0.9rem;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #b8b8b8;
+        }
+
+        .debug {
+            margin-top: 10px;
+            font-size: 0.7rem;
+            color: #888;
+            text-align: left;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="title">PAPER.IO</h1>
+        
+        <canvas id="gameCanvas" class="game-canvas" width="600" height="400" tabindex="0"></canvas>
+        
+        <div class="controls">
+            <button class="btn" onclick="startGame()">🎮 Start Game</button>
+            <button class="btn" onclick="resetGame()">🔄 Reset</button>
+        </div>
+        
+        <div class="game-info">
+            <div class="info-item">
+                <span>Score:</span> <span id="score">0</span>
+            </div>
+            <div class="info-item">
+                <span>Territory:</span> <span id="territory">0%</span>
+            </div>
+            <div class="info-item">
+                <span>Status:</span> <span id="status">Ready</span>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            Use WASD or Arrow Keys to move • Click Start Game first • Click canvas if keys don't work
+        </div>
+        
+        <div class="debug" id="debug"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game state
+        let gameRunning = false;
+        let gameLoop;
+        
+        // Player state
+        let player = {
+            x: 300,
+            y: 200,
+            direction: { x: 0, y: 0 },
+            speed: 2,
+            trail: [],
+            territory: [],
+            color: '#ff6b6b'
+        };
+        
+        // Game stats
+        let score = 0;
+        
+        function log(message) {
+            const debug = document.getElementById('debug');
+            debug.innerHTML = message + '<br>' + debug.innerHTML;
+            console.log(message);
+        }
+        
+        // Initialize game
+        function initGame() {
+            log('Initializing game...');
+            player.x = 300;
+            player.y = 200;
+            player.direction = { x: 0, y: 0 };
+            player.trail = [];
+            player.territory = [];
+            score = 0;
+            
+            // Create initial safe zone
+            for (let x = 280; x < 320; x += 5) {
+                for (let y = 180; y < 220; y += 5) {
+                    player.territory.push({ x, y });
+                }
+            }
+            
+            updateUI();
+            log('Game initialized with ' + player.territory.length + ' territory points');
+        }
+        
+        // Start game
+        function startGame() {
+            log('Starting game...');
+            if (!gameRunning) {
+                gameRunning = true;
+                document.getElementById('status').textContent = 'Playing';
+                gameLoop = setInterval(update, 50); // 20 FPS for easier debugging
+                log('Game started with loop ID: ' + gameLoop);
+                canvas.focus(); // Ensure canvas has focus
+            }
+        }
+        
+        // Reset game
+        function resetGame() {
+            log('Resetting game...');
+            gameRunning = false;
+            if (gameLoop) {
+                clearInterval(gameLoop);
+            }
+            document.getElementById('status').textContent = 'Ready';
+            initGame();
+            draw();
+        }
+        
+        // Update game state
+        function update() {
+            if (!gameRunning) return;
+            
+            // Move player
+            if (player.direction.x !== 0 || player.direction.y !== 0) {
+                player.x += player.direction.x * player.speed;
+                player.y += player.direction.y * player.speed;
+                
+                // Keep player in bounds
+                if (player.x < 10) player.x = 10;
+                if (player.x > canvas.width - 10) player.x = canvas.width - 10;
+                if (player.y < 10) player.y = 10;
+                if (player.y > canvas.height - 10) player.y = canvas.height - 10;
+                
+                // Add to trail if outside territory
+                const inTerritory = player.territory.some(t => 
+                    Math.abs(t.x - player.x) < 10 && Math.abs(t.y - player.y) < 10
+                );
+                
+                if (!inTerritory) {
+                    player.trail.push({ x: player.x, y: player.y });
+                    
+                    // Limit trail length
+                    if (player.trail.length > 200) {
+                        player.trail.shift();
+                    }
+                } else if (player.trail.length > 0) {
+                    // Player returned to territory, capture area
+                    score += player.trail.length;
+                    player.territory = player.territory.concat(player.trail);
+                    player.trail = [];
+                    updateUI();
+                    log('Territory captured! Score: ' + score);
+                }
+            }
+            
+            draw();
+        }
+        
+        // Update UI
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            const territoryPercent = (player.territory.length / 1000) * 100;
+            document.getElementById('territory').textContent = Math.min(territoryPercent, 100).toFixed(1) + '%';
+        }
+        
+        // Draw game
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw grid
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 20) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 20) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Draw territory
+            ctx.fillStyle = player.color + '60';
+            player.territory.forEach(t => {
+                ctx.fillRect(t.x - 3, t.y - 3, 6, 6);
+            });
+            
+            // Draw trail
+            ctx.fillStyle = '#ffaa00';
+            player.trail.forEach(t => {
+                ctx.fillRect(t.x - 2, t.y - 2, 4, 4);
+            });
+            
+            // Draw player
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x - 8, player.y - 8, 16, 16);
+            
+            // Draw direction indicator
+            if (player.direction.x !== 0 || player.direction.y !== 0) {
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(
+                    player.x + player.direction.x * 12 - 2,
+                    player.y + player.direction.y * 12 - 2,
+                    4, 4
+                );
+            }
+        }
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            log('Key pressed: ' + e.key);
+            
+            switch(e.key.toLowerCase()) {
+                case 'w':
+                case 'arrowup':
+                    player.direction = { x: 0, y: -1 };
+                    log('Moving UP');
+                    break;
+                case 's':
+                case 'arrowdown':
+                    player.direction = { x: 0, y: 1 };
+                    log('Moving DOWN');
+                    break;
+                case 'a':
+                case 'arrowleft':
+                    player.direction = { x: -1, y: 0 };
+                    log('Moving LEFT');
+                    break;
+                case 'd':
+                case 'arrowright':
+                    player.direction = { x: 1, y: 0 };
+                    log('Moving RIGHT');
+                    break;
+                case ' ':
+                    e.preventDefault();
+                    player.direction = { x: 0, y: 0 };
+                    log('STOPPED');
+                    break;
+            }
+        });
+        
+        // Canvas click for focus
+        canvas.addEventListener('click', function() {
+            log('Canvas clicked - focusing');
+            canvas.focus();
+        });
+        
+        // Initialize game on load
+        window.onload = function() {
+            log('Page loaded');
+            try {
+                initGame();
+                draw();
+                canvas.focus();
+                log('Game ready! Click Start Game and use WASD to move.');
+            } catch (error) {
+                log('Error: ' + error.message);
+            }
+        };
+    </script>
+</body>
+</html>

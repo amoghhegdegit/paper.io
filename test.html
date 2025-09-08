@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Paper.io Test</title>
+</head>
+<body>
+    <h1>Paper.io Game Test</h1>
+    <canvas id="gameCanvas" width="600" height="400" style="border: 2px solid #000; background: #222;"></canvas>
+    <br><br>
+    <button onclick="startTest()">Start Test</button>
+    <button onclick="testMovement()">Test Movement</button>
+    <div id="debug"></div>
+    
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const debug = document.getElementById('debug');
+        
+        let player = { x: 300, y: 200 };
+        let isRunning = false;
+        
+        function log(message) {
+            debug.innerHTML += message + '<br>';
+            console.log(message);
+        }
+        
+        function startTest() {
+            log('Starting test...');
+            if (!canvas) {
+                log('ERROR: Canvas not found!');
+                return;
+            }
+            if (!ctx) {
+                log('ERROR: Canvas context not found!');
+                return;
+            }
+            
+            log('Canvas found: ' + canvas.width + 'x' + canvas.height);
+            
+            // Clear canvas
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw player
+            ctx.fillStyle = '#ff6b6b';
+            ctx.fillRect(player.x - 10, player.y - 10, 20, 20);
+            
+            log('Player drawn at: ' + player.x + ', ' + player.y);
+            isRunning = true;
+        }
+        
+        function testMovement() {
+            if (!isRunning) {
+                log('Start test first!');
+                return;
+            }
+            
+            // Move player
+            player.x += 10;
+            player.y += 10;
+            
+            // Redraw
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#ff6b6b';
+            ctx.fillRect(player.x - 10, player.y - 10, 20, 20);
+            
+            log('Player moved to: ' + player.x + ', ' + player.y);
+        }
+        
+        // Test on load
+        window.onload = function() {
+            log('Page loaded');
+            log('Canvas element: ' + (canvas ? 'Found' : 'Not found'));
+            log('Canvas context: ' + (ctx ? 'Found' : 'Not found'));
+        };
+    </script>
+</body>
+</html>
